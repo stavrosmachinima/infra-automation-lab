@@ -1,0 +1,36 @@
+---
+- name: Install Nginx
+  apt:
+    name:
+      - nginx
+    state: present
+
+- name: Remove default Nginx site
+  file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+
+- name: Create Nginx configuration for Flask app
+  template:
+    src: flask-lb.conf.j2
+    dest: /etc/nginx/sites-available/flask-lb.conf
+    mode: "0644"
+  notify: restart nginx
+
+- name: Enable Flask load balancer site
+  file:
+    src: /etc/nginx/sites-available/flask-lb.conf
+    dest: /etc/nginx/sites-enabled/flask-lb.conf
+    state: link
+  notify: restart nginx
+
+- name: Ensure Nginx is started and enabled
+  systemd:
+    name: nginx
+    state: started
+    enabled: yes
+
+- name: Test Nginx configuration
+  command: nginx -t
+  register: nginx_test
+  changed_when: false

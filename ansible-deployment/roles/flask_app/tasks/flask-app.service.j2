@@ -1,0 +1,19 @@
+[Unit]
+Description=Flask Application
+After=network.target mysql.service redis.service
+
+[Service]
+Type=simple
+User={{ flask_user }}
+Group={{ flask_group }}
+WorkingDirectory={{ flask_app_path }}
+Environment="PATH={{ flask_app_path }}/venv/bin"
+EnvironmentFile={{ flask_app_path }}/.env
+ExecStart={{ flask_app_path }}/venv/bin/python {{ flask_app_path }}/app.py
+StandardOutput=append:{{ flask_app_path }}/log/application.log
+StandardError=append:{{ flask_app_path }}/log/application.log
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

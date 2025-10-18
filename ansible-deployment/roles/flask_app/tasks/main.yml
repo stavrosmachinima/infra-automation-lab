@@ -1,0 +1,125 @@
+---
+- name: Install required system packages
+  apt:
+    name:
+      - python3
+      - python3-pip
+      - python3-venv
+      - build-essential
+      - python3-dev
+      - libmysqlclient-dev
+      - pkg-config
+    state: present
+
+- name: Create flask user
+  user:
+    name: "{{ flask_user }}"
+    system: yes
+    shell: /bin/bash
+    home: "{{ flask_app_path }}"
+    create_home: no
+
+- name: Create application directory
+  file:
+    path: "{{ flask_app_path }}"
+    state: directory
+    owner: "{{ flask_user }}"
+    group: "{{ flask_group }}"
+    mode: "0755"
+
+- name: Create log directory
+  file:
+    path: "{{ flask_app_path }}/log"
+    state: directory
+    owner: "{{ flask_user }}"
+    group: "{{ flask_group }}"
+    mode: "0755"
+
+- name: Copy application files
+  copy:
+    src: "{{ item }}"
+    dest: "{{ flask_app_path }}/{{ item }}"
+    owner: "{{ flask_user }}"
+    group: "{{ flask_group }}"
+    mode: "0644"
+  loop:
+    - app.py
+    - config.py
+    - initdb.py
+    - README.md
+
+- name: Create requirements.txt
+  copy:
+    content: |
+      Flask==2.3.3
+      flask-sqlalchemy==3.0.5
+      flask-marshmallow==0.15.0
+      marshmallow-sqlalchemy==0.29.0
+      pymysql==1.1.0
+      redis==4.6.0
+      cryptography==41.0.3
+    dest: "{{ flask_app_path }}/requirements.txt"
+    owner: "{{ flask_user }}"
+    group: "{{ flask_group }}"
+    mode: "0644"
+
+- name: Create Python virtual environment
+  become_user: "{{ flask_user }}"
+  command:
+    cmd: python3 -m venv "{{ flask_app_path }}/venv"
+    creates: "{{ flask_app_path }}/venv"
+
+- name: Install Python dependencies
+  become_user: "{{ flask_user }}"
+  pip:
+    requirements: "{{ flask_app_path }}/requirements.txt"
+    virtualenv: "{{ flask_app_path }}/venv"
+    virtualenv_command: python3 -m venv
+
+- name: Create environment file
+  template:
+    src: flask.env.j2
+    dest: "{{ flask_app_path }}/.env"
+    owner: "{{ flask_user }}"
+    group: "{{ flask_group }}"
+    mode: "0600"
+
+- name: Wait for MySQL to be ready
+  wait_for:
+    host: "{{ hostvars[groups['database'][0]]['ansible_host'] }}"
+    port: 3306
+    timeout: 60
+
+- name: Wait for Redis to be ready
+  wait_for:
+    host: "{{ redis_host }}"
+    port: "{{ redis_port }}"
+    timeout: 60
+
+- name: Initialize database
+  become_user: "{{ flask_user }}"
+  shell: |
+    source {{ flask_app_path }}/venv/bin/activate
+    export $(cat {{ flask_app_path }}/.env | xargs)
+    cd {{ flask_app_path }}
+    python3 initdb.py
+  args:
+    executable: /bin/bash
+  run_once: true
+  delegate_to: "{{ groups['webservers'][0] }}"
+
+- name: Create systemd service file
+  template:
+    src: flask-app.service.j2
+    dest: /etc/systemd/system/flask-app.service
+    mode: "0644"
+  notify:
+    - reload systemd
+    - restart flask-app
+
+- name: Enable and start Flask application
+  systemd:
+    name: flask-app
+    enabled: yes
+    state: started
+    daemon_reload: yes

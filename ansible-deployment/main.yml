@@ -1,0 +1,65 @@
+---
+- name: Deploy Flask Application Infrastructure
+  hosts: all
+  become: yes
+  gather_facts: yes
+
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install common packages
+      apt:
+        name:
+          - python3
+          - python3-pip
+          - python3-venv
+          - git
+          - curl
+        state: present
+
+- name: Setup MySQL Database
+  hosts: database
+  become: yes
+  roles:
+    - mysql
+
+- name: Setup Redis Cache
+  hosts: cache
+  become: yes
+  roles:
+    - redis
+
+- name: Deploy Flask Application
+  hosts: webservers
+  become: yes
+  roles:
+    - flask_app
+
+- name: Configure Load Balancer
+  hosts: loadbalancer
+  become: yes
+  roles:
+    - nginx_lb
+
+- name: Register Application Servers
+  hosts: webservers
+  become: yes
+  tasks:
+    - name: Wait for application to be ready
+      wait_for:
+        port: "{{ flask_port }}"
+        host: "{{ ansible_default_ipv4.address }}"
+        timeout: 60
+
+    - name: Register server by calling /add_user
+      uri:
+        url: "http://127.0.0.1:{{ flask_port }}/add_user"
+        method: GET
+        status_code: [200]
+      register: registration_result
+      retries: 5
+      delay: 5
+      until: registration_result.status == 200

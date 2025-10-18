@@ -1,0 +1,52 @@
+---
+all:
+  children:
+    loadbalancer:
+      hosts:
+        lb01:
+          ansible_host: 192.168.1.10
+
+    webservers:
+      hosts:
+        web01:
+          ansible_host: 192.168.1.11
+        web02:
+          ansible_host: 192.168.1.12
+        web03:
+          ansible_host: 192.168.1.13
+
+    database:
+      hosts:
+        db01:
+          ansible_host: 192.168.1.20
+
+    cache:
+      hosts:
+        redis01:
+          ansible_host: 192.168.1.21
+
+  vars:
+    ansible_user: ubuntu
+    ansible_python_interpreter: /usr/bin/python3
+
+    # Flask application settings
+    flask_app_path: /opt/flask
+    flask_user: flaskapp
+    flask_group: flaskapp
+    flask_port: 5000
+
+    # Database settings
+    mysql_root_password: "{{ vault_mysql_root_password }}"
+    mysql_db_name: myapp
+    mysql_db_user: flaskuser
+    mysql_db_password: "{{ vault_mysql_db_password }}"
+
+    # Redis settings
+    redis_host: 192.168.1.21
+    redis_port: 6379
+
+    # Application settings
+    secret_key: "{{ vault_secret_key }}"
+
+    # Load balancer
+    lb_host: 192.168.1.10

@@ -77,4 +77,12 @@ Reference files: `ansible.cfg`, `group_vars/all/vault.yml`, `roles/` (especially
 - Add a minimal `roles/flask_app/tasks/main.yml` + a `templates/flask-app.service.j2` that maps `vault_*` variables to the env names used by `config.py`.
 - Add a small `README.md` at repo root describing how to run the app locally (use the explicit commands above).
 
+7. Known issues / workarounds (Vagrant + libvirt)
+
+- **"Waiting for domain to get an IP address" hangs**: vagrant-libvirt + QEMU guest agent timeout (common on Arch with yay-installed Vagrant).
+  - **Workaround 1**: Static IPs are configured in Vagrantfile (`lb01=192.168.121.10`, `web*=.11-.13`, `db01=.20`, `redis01=.21`).
+  - **Workaround 2**: After 60s hang, `Ctrl+C` to kill vagrant, then SSH directly: `ssh vagrant@192.168.121.10` (password: `vagrant`) or use `virsh console ansible-deployment_lb01`.
+  - **Workaround 3**: Run `vagrant up --no-parallel; sleep 90; pkill -USR1 -f vagrant` to let VMs boot then signal vagrant.
+  - Root cause: `qemu-guest-agent` not responding or vagrant-libvirt/Fog gem version mismatch.
+
 If anything above is unclear or you want me to expand specific examples (systemd unit template, an Ansible task that creates the venv + installs deps, or a playbook skeleton), tell me which section to expand.

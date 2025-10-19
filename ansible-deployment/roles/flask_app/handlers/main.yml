@@ -1,9 +1,13 @@
 ---
 - name: reload systemd
-  systemd:
-    daemon_reload: yes
+  debug:
+    msg: "Systemd not available in Docker - skipping daemon reload"
 
 - name: restart flask-app
-  systemd:
-    name: flask-app
-    state: restarted
+  shell: |
+    pkill -9 -f "python.*app.py" || true
+    sleep 2
+    cd {{ flask_app_path }} && nohup {{ flask_app_path }}/venv/bin/python app.py > {{ flask_app_path }}/log/flask.log 2>&1 &
+  args:
+    executable: /bin/bash
+  become_user: "{{ flask_user }}"

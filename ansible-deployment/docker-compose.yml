@@ -1,0 +1,111 @@
+version: "3.8"
+
+services:
+  lb01:
+    image: ubuntu:24.04
+    hostname: lb01
+    container_name: lb01
+    networks:
+      flask_network:
+        ipv4_address: 192.168.121.10
+    command: >
+      sh -c "apt-get update &&
+             apt-get install -y openssh-server python3 sudo &&
+             useradd -m -s /bin/bash vagrant &&
+             echo 'vagrant:vagrant' | chpasswd &&
+             echo 'vagrant ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/vagrant &&
+             mkdir -p /run/sshd &&
+             /usr/sbin/sshd -D"
+    privileged: true
+
+  web01:
+    image: ubuntu:24.04
+    hostname: web01
+    container_name: web01
+    networks:
+      flask_network:
+        ipv4_address: 192.168.121.11
+    command: >
+      sh -c "apt-get update &&
+             apt-get install -y openssh-server python3 sudo &&
+             useradd -m -s /bin/bash vagrant &&
+             echo 'vagrant:vagrant' | chpasswd &&
+             echo 'vagrant ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/vagrant &&
+             mkdir -p /run/sshd &&
+             /usr/sbin/sshd -D"
+    privileged: true
+
+  web02:
+    image: ubuntu:24.04
+    hostname: web02
+    container_name: web02
+    networks:
+      flask_network:
+        ipv4_address: 192.168.121.12
+    command: >
+      sh -c "apt-get update &&
+             apt-get install -y openssh-server python3 sudo &&
+             useradd -m -s /bin/bash vagrant &&
+             echo 'vagrant:vagrant' | chpasswd &&
+             echo 'vagrant ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/vagrant &&
+             mkdir -p /run/sshd &&
+             /usr/sbin/sshd -D"
+    privileged: true
+
+  web03:
+    image: ubuntu:24.04
+    hostname: web03
+    container_name: web03
+    networks:
+      flask_network:
+        ipv4_address: 192.168.121.13
+    command: >
+      sh -c "apt-get update &&
+             apt-get install -y openssh-server python3 sudo &&
+             useradd -m -s /bin/bash vagrant &&
+             echo 'vagrant:vagrant' | chpasswd &&
+             echo 'vagrant ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/vagrant &&
+             mkdir -p /run/sshd &&
+             /usr/sbin/sshd -D"
+    privileged: true
+
+  db01:
+    image: ubuntu:24.04
+    hostname: db01
+    container_name: db01
+    networks:
+      flask_network:
+        ipv4_address: 192.168.121.20
+    command: >
+      sh -c "apt-get update &&
+             apt-get install -y openssh-server python3 sudo &&
+             useradd -m -s /bin/bash vagrant &&
+             echo 'vagrant:vagrant' | chpasswd &&
+             echo 'vagrant ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/vagrant &&
+             mkdir -p /run/sshd &&
+             /usr/sbin/sshd -D"
+    privileged: true
+
+  redis01:
+    image: ubuntu:24.04
+    hostname: redis01
+    container_name: redis01
+    networks:
+      flask_network:
+        ipv4_address: 192.168.121.21
+    command: >
+      sh -c "apt-get update &&
+             apt-get install -y openssh-server python3 sudo &&
+             useradd -m -s /bin/bash vagrant &&
+             echo 'vagrant:vagrant' | chpasswd &&
+             echo 'vagrant ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/vagrant &&
+             mkdir -p /run/sshd &&
+             /usr/sbin/sshd -D"
+    privileged: true
+
+networks:
+  flask_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.121.0/24

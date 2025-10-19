@@ -53,6 +53,7 @@
     content: |
       Flask==2.3.3
       flask-sqlalchemy==3.0.5
+      marshmallow==3.19.0
       flask-marshmallow==0.15.0
       marshmallow-sqlalchemy==0.29.0
       pymysql==1.1.0
@@ -108,18 +109,42 @@
   run_once: true
   delegate_to: "{{ groups['webservers'][0] }}"
 
-- name: Create systemd service file
+- name: Create startup script
   template:
-    src: flask-app.service.j2
-    dest: /etc/systemd/system/flask-app.service
-    mode: "0644"
-  notify:
-    - reload systemd
-    - restart flask-app
+    src: start-flask.sh.j2
+    dest: "{{ flask_app_path }}/start-flask.sh"
+    owner: "{{ flask_user }}"
+    group: "{{ flask_group }}"
+    mode: "0755"
 
-- name: Enable and start Flask application
-  systemd:
-    name: flask-app
-    enabled: yes
-    state: started
-    daemon_reload: yes
+- name: Check if Flask app is already running
+  command: pgrep -f "python3.*app.py"
+  register: flask_running
+  failed_when: false
+  changed_when: false
+
+- name: Start Flask application (non-systemd)
+  shell: |
+    cd {{ flask_app_path }}
+    nohup {{ flask_app_path }}/venv/bin/python3 app.py > {{ flask_app_path }}/log/flask.log 2>&1 &
+  environment:
+    SECRET_KEY: "{{ secret_key }}"
+    MYSQL_DB_USER: "{{ mysql_db_user }}"
+    DB_PASSWORD: "{{ mysql_db_password }}"
+    DB_HOST: "{{ groups['database'][0] }}"
+    DB_NAME: "{{ mysql_db_name }}"
+    REDIS_HOST: "{{ redis_host }}"
+    REDIS_PORT: "{{ redis_port }}"
+    LISTENING_HOST: "0.0.0.0"
+    LISTENING_PORT: "{{ flask_port }}"
+  become: yes
+  become_user: "{{ flask_user }}"
+  when: flask_running.rc != 0
+  changed_when: false
+
+- name: Wait for Flask to be ready
+  wait_for:
+    port: "{{ flask_port }}"
+    host: localhost
+    timeout: 30
+    delay: 2

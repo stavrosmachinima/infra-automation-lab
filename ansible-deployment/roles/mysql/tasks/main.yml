@@ -6,11 +6,38 @@
       - python3-pymysql
     state: present
 
-- name: Start MySQL service
-  systemd:
-    name: mysql
-    state: started
-    enabled: yes
+- name: Ensure MySQL directories exist
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: mysql
+    group: mysql
+    mode: "0755"
+  loop:
+    - /var/run/mysqld
+    - /var/lib/mysql
+
+- name: Check if MySQL is running
+  command: pgrep -x mysqld
+  register: mysql_running
+  failed_when: false
+  changed_when: false
+
+- name: Start MySQL service (non-systemd)
+  shell: |
+    if ! pgrep -x mysqld > /dev/null; then
+      mysqld --user=mysql --daemonize
+      sleep 5
+    fi
+  when: mysql_running.rc != 0
+  changed_when: false
+
+- name: Wait for MySQL to be ready
+  wait_for:
+    port: 3306
+    host: localhost
+    timeout: 60
+    delay: 2
 
 - name: Set MySQL root password
   mysql_user:

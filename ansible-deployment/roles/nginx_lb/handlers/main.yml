@@ -1,5 +1,8 @@
 ---
 - name: restart nginx
-  systemd:
-    name: nginx
-    state: restarted
+  shell: |
+    pkill -9 nginx || true
+    sleep 2
+    nginx -g 'daemon off;' > /var/log/nginx/error.log 2>&1 &
+  args:
+    executable: /bin/bash

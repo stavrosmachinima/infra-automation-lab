@@ -1,88 +1,165 @@
 # GitHub Copilot / AI agent instructions — ansible-deployment
 
 Purpose: get any AI agent productive quickly in this Ansible-based Flask deployment repository.
-Reference files: `ansible.cfg`, `group_vars/all/vault.yml`, `roles/` (especially `roles/flask_app/files/{app.py,config.py,initdb.py}`) and `roles/nginx_lb/handlers/main.yml`.
+Key files: `main.yml`, `inventory.yml`, `ansible.cfg`, `group_vars/all/vault.yml`, `roles/*/tasks/main.yml`, `roles/flask_app/files/{app.py,config.py,initdb.py}`
 
-1. Big picture (what this repo is)
+## Architecture Overview
 
-- This is an Ansible deployment repo that intends to provision and run a tiny Flask application plus supporting services.
-- Roles present: `flask_app`, `mysql`, `nginx_lb`, `redis` under `roles/`. Many `tasks/` files are not present — the repo currently contains the Flask app source in `roles/flask_app/files/` and a small nginx handler.
-- App runtime expectations (inspect `roles/flask_app/files/config.py` and `app.py`): the app reads configuration from environment variables and connects to MySQL (SQLAlchemy with `mysql+pymysql`) and Redis for a hit counter.
+This is a **complete Ansible-based multi-tier web application deployment** with:
 
-2. Critical developer workflows and commands (explicit, reproducible)
+- **Load balancer**: Nginx (lb01) reverse proxying to 3 Flask instances
+- **Application tier**: 3 Flask webservers (web01-03) running the same app
+- **Data tier**: MySQL database (db01) + Redis cache (redis01)
+- **Runtime**: Docker containers (Ubuntu 24.04) with SSH, replacing Vagrant due to vagrant-libvirt issues
 
-- Edit vault (file already contains the hint):
+**Data flow**: Client → Nginx LB (192.168.121.10) → Flask apps (192.168.121.11-13) → MySQL (192.168.121.20) + Redis (192.168.121.21)
 
-  ansible-vault create group_vars/all/vault.yml
-  ansible-vault edit group_vars/all/vault.yml
+**Non-systemd environment**: All roles use manual process management (`nohup`, `mysqld --daemonize`, `redis-server --daemonize`, `nginx`) because Docker containers don't run systemd. Check for running processes with `pgrep` before starting services.
 
-- Local dev / quick sanity check of the Flask app (no playbook required):
+## Critical Developer Workflows
 
-  - create venv, install deps and run locally:
+### Full deployment (Docker + Ansible)
 
-    cd roles/flask_app/files
-    python3 -m venv .venv && source .venv/bin/activate
-    pip install Flask Flask-SQLAlchemy Flask-Marshmallow pymysql redis
+```bash
+# 1. Start Docker infrastructure
+docker-compose up -d
 
-    # set env vars matching `config.py` (exact names required)
+# 2. Verify containers are running (should see 5 containers)
+docker ps
 
-    export SECRET_KEY="mysecret"
-    export MYSQL_DB_USER=root
-    export DB_PASSWORD=root
-    export DB_HOST=localhost
-    export DB_NAME=myapp
-    export REDIS_HOST=localhost
-    export REDIS_PORT=6379
+# 3. Deploy with Ansible (vault password required)
+ansible-playbook -i inventory.yml main.yml --ask-vault-pass -vvv
 
-    # create DB and tables, then run app
+# 4. Test the application
+curl http://192.168.121.10/              # Nginx LB → Flask (shows hostname + hit count)
+curl http://192.168.121.10/add_user      # Adds user to MySQL
+curl http://192.168.121.10/users         # Lists all users from MySQL
+```
 
-    python3 initdb.py
-    python3 app.py
+### Vault management
 
-  - smoke test endpoints:
+```bash
+ansible-vault edit group_vars/all/vault.yml      # Edit encrypted secrets
+ansible-vault view group_vars/all/vault.yml      # View without editing
+```
 
-    curl http://127.0.0.1:5000/
-    curl http://127.0.0.1:5000/add_user
-    curl http://127.0.0.1:5000/users
+### Local Flask development (no Docker/Ansible)
 
-- Ansible deploy pattern (note: repository has no root playbook or `inventory.yml` checked in):
-  Typical command when a playbook exists in this repo:
+```bash
+cd roles/flask_app/files
+python3 -m venv .venv && source .venv/bin/activate
+pip install Flask==2.3.3 flask-sqlalchemy==3.0.5 pymysql==1.1.0 redis==4.6.0 flask-marshmallow==0.15.0 marshmallow==3.19.0 cryptography==41.0.3
 
-  ansible-playbook -i inventory.yml <deploy_playbook>.yml --ask-vault-pass -vvv
+# Set environment variables (exact names from config.py)
+export SECRET_KEY="mysecret" MYSQL_DB_USER=root DB_PASSWORD=root DB_HOST=localhost DB_NAME=myapp REDIS_HOST=localhost REDIS_PORT=6379
 
-  (Inspect `ansible.cfg` — it sets `inventory = inventory.yml`, `host_key_checking = False`, `become = True`, and a fact cache at `/tmp/ansible_facts`.)
+python3 initdb.py && python3 app.py
+```
 
-3. Project-specific conventions and gotchas (explicit)
+## Project-Specific Conventions
 
-- Secrets in `group_vars/all/vault.yml` use keys prefixed with `vault_` (e.g. `vault_mysql_db_password`, `vault_secret_key`). Ansible tasks or templates must explicitly map those vault variables to the environment variable names the Flask app expects (`SECRET_KEY`, `DB_PASSWORD`, `MYSQL_DB_USER`, etc.). Example mapping in a systemd unit or template: `Environment=SECRET_KEY={{ vault_secret_key }}`.
-- `config.py` expects `DB_PASSWORD` (env var) while `vault.yml` uses `vault_mysql_db_password`. Do not assume names match—map them in Ansible.
-- `initdb.py` connects using `mysql+pymysql` and issues `CREATE DATABASE IF NOT EXISTS ...` — the MySQL role must ensure connectivity and correct credentials before `initdb.py` runs.
-- `app.py` uses `getpass.getuser()` to name users added via `/add_user` — behavior depends on the OS user the process runs as (systemd vs container user).
-- Marshmallow compatibility: `app.py` uses `users_schema.dump(all_users)` and then references `result.data`. That shape is version-dependent (Marshmallow 3 returns the data directly). Be ready to adjust to the installed Marshmallow version.
+### Variable mapping: vault → inventory → Flask env vars
 
-4. Integration points to pay attention to
+**Critical gotcha**: Vault variable names ≠ Flask environment variable names. Mapping happens in templates:
 
-- MySQL: SQLAlchemy URI built in `config.py` uses `pymysql` driver — ensure `pymysql` is installed or use a different SQL driver consistently.
-- Redis: `get_hit_count()` relies on a reachable Redis host/port from `config.py` env vars.
-- Nginx role: a handler to restart nginx exists at `roles/nginx_lb/handlers/main.yml` — if you add templates for reverse proxy, trigger this handler on change.
+| Vault (encrypted)           | inventory.yml         | Flask config.py expects |
+| --------------------------- | --------------------- | ----------------------- |
+| `vault_secret_key`          | `secret_key`          | `SECRET_KEY`            |
+| `vault_mysql_root_password` | `mysql_root_password` | N/A (root only)         |
+| `vault_mysql_db_password`   | `mysql_db_password`   | `DB_PASSWORD`           |
 
-5. Where to look / minimal tasks to implement first
+Example: `roles/flask_app/templates/flask.env.j2` maps `{{ secret_key }}` → `SECRET_KEY=...`
 
-- Implement `roles/flask_app/tasks/main.yml` to:
-  - install python packages, place app files, create a service that sets the app's environment variables from vault variables, call `initdb.py`, and enable/start the service.
-- Create a top-level playbook (e.g. `site.yml` or `deploy.yml`) and `inventory.yml` if you need to run deployments.
+### Flask app dependencies & initialization sequence
 
-6. Good first PRs for an AI agent
+1. **MySQL must be running** before `initdb.py` (creates database/tables)
+2. **Redis must be reachable** before app starts (hit counter fails otherwise)
+3. **Database init runs once** on first webserver: `delegate_to: "{{ groups['webservers'][0] }}"` and `run_once: true`
+4. **Flask runs as `flaskapp` user** in `/opt/flask` with venv at `/opt/flask/venv`
 
-- Add a minimal `roles/flask_app/tasks/main.yml` + a `templates/flask-app.service.j2` that maps `vault_*` variables to the env names used by `config.py`.
-- Add a small `README.md` at repo root describing how to run the app locally (use the explicit commands above).
+### Non-systemd process management pattern
 
-7. Known issues / workarounds (Vagrant + libvirt)
+All roles follow this pattern (see `roles/*/tasks/main.yml`):
 
-- **"Waiting for domain to get an IP address" hangs**: vagrant-libvirt + QEMU guest agent timeout (common on Arch with yay-installed Vagrant).
-  - **Workaround 1**: Static IPs are configured in Vagrantfile (`lb01=192.168.121.10`, `web*=.11-.13`, `db01=.20`, `redis01=.21`).
-  - **Workaround 2**: After 60s hang, `Ctrl+C` to kill vagrant, then SSH directly: `ssh vagrant@192.168.121.10` (password: `vagrant`) or use `virsh console ansible-deployment_lb01`.
-  - **Workaround 3**: Run `vagrant up --no-parallel; sleep 90; pkill -USR1 -f vagrant` to let VMs boot then signal vagrant.
-  - Root cause: `qemu-guest-agent` not responding or vagrant-libvirt/Fog gem version mismatch.
+```yaml
+- name: Check if <service> is running
+  command: pgrep -x <process_name>
+  register: service_running
+  failed_when: false
+  changed_when: false
 
-If anything above is unclear or you want me to expand specific examples (systemd unit template, an Ansible task that creates the venv + installs deps, or a playbook skeleton), tell me which section to expand.
+- name: Start <service> (non-systemd)
+  shell: |
+    if ! pgrep -x <process_name> > /dev/null; then
+      <start_command> --daemonize
+      sleep 2
+    fi
+  when: service_running.rc != 0
+```
+
+Handlers in `roles/*/handlers/main.yml` use `pkill -9` + restart (no systemctl).
+
+### Nginx upstream configuration
+
+`roles/nginx_lb/templates/flask-lb.conf.j2` dynamically builds upstream block from `groups['webservers']`:
+
+```jinja
+upstream flask_backend {
+{% for host in groups['webservers'] %}
+    server {{ hostvars[host]['ansible_host'] }}:{{ flask_port }};
+{% endfor %}
+}
+```
+
+Adding/removing webservers in `inventory.yml` automatically updates Nginx config.
+
+### Flask app quirks
+
+- **`app.py`** uses `getpass.getuser()` for username → depends on which OS user runs the process (currently `flaskapp`)
+- **Marshmallow 3.x**: `users_schema.dump(all_users)` returns data directly (not `.data` attribute). Version pinned in `requirements.txt`
+- **Redis connection**: `get_hit_count()` retries 5 times with 0.5s delay on `ConnectionError` before failing
+
+## Integration Points & Debugging
+
+### Service connectivity checks
+
+- MySQL: `ansible database -i inventory.yml -m shell -a "mysql -u root -p'{{ vault_mysql_root_password }}' -e 'SHOW DATABASES;'"`
+- Redis: `ansible cache -i inventory.yml -m shell -a "redis-cli ping"`
+- Flask: `ansible webservers -i inventory.yml -m uri -a "url=http://127.0.0.1:5000/"`
+
+### Log locations
+
+- Flask: `/opt/flask/log/flask.log` (each webserver)
+- Nginx: `/var/log/nginx/flask_{access,error}.log`
+- MySQL: `/var/log/mysql/error.log`
+
+### Common failure points
+
+1. **"No module named 'pymysql'"**: Ensure `roles/flask_app/tasks/main.yml` installs `pymysql` in venv and system has `libmysqlclient-dev`
+2. **Flask can't connect to MySQL**: Check `DB_HOST` resolves (use IP `192.168.121.20`, not hostname)
+3. **Nginx 502 Bad Gateway**: Flask apps not running; check `/opt/flask/log/flask.log` on webservers
+4. **Database init fails**: Run `initdb.py` must happen after MySQL user/database created; check task ordering in `main.yml`
+
+## Key Files Reference
+
+- **`main.yml`**: Main playbook with 5 plays (common setup → mysql → redis → flask_app → nginx_lb)
+- **`inventory.yml`**: Defines 5 hosts + group_vars (IPs, passwords, ports)
+- **`roles/flask_app/tasks/main.yml`**: 20-step deployment (install deps, create venv, copy files, init DB, start app)
+- **`roles/flask_app/templates/flask.env.j2`**: Environment variable mapping (uses `hostvars[groups['database'][0]]` for DB_HOST)
+- **`roles/mysql/tasks/main.yml`**: Manual MySQL start + config for remote connections (`bind-address = 0.0.0.0`)
+- **`roles/nginx_lb/templates/flask-lb.conf.j2`**: Reverse proxy config with dynamic upstream block
+
+## Testing & Validation
+
+After deployment, validate each tier:
+
+```bash
+# Test load balancer distributes requests (hostname changes per request)
+for i in {1..6}; do curl -s http://192.168.121.10/ | grep hostname; done
+
+# Test database write/read
+curl http://192.168.121.10/add_user && curl http://192.168.121.10/users
+
+# Test Redis hit counter increments
+curl -s http://192.168.121.10/ | grep -o 'visits: [0-9]*'
+```

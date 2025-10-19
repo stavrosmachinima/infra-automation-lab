@@ -1,5 +1,8 @@
 ---
 - name: restart mysql
-  systemd:
-    name: mysql
-    state: restarted
+  shell: |
+    pkill -9 mysqld || true
+    sleep 2
+    nohup mysqld --user=mysql --bind-address=0.0.0.0 > /var/log/mysql/mysql.log 2>&1 &
+  args:
+    executable: /bin/bash

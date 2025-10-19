@@ -24,13 +24,26 @@
     state: link
   notify: restart nginx
 
-- name: Ensure Nginx is started and enabled
-  systemd:
-    name: nginx
-    state: started
-    enabled: yes
-
 - name: Test Nginx configuration
   command: nginx -t
   register: nginx_test
   changed_when: false
+
+- name: Check if Nginx is running
+  command: pgrep -x nginx
+  register: nginx_running
+  failed_when: false
+  changed_when: false
+
+- name: Start Nginx (non-systemd)
+  shell: |
+    if ! pgrep -x nginx > /dev/null; then
+      nginx
+      sleep 2
+    fi
+  when: nginx_running.rc != 0
+  changed_when: false
+
+- name: Reload Nginx if config changed
+  shell: nginx -s reload
+  when: nginx_test is changed

@@ -1,5 +1,8 @@
 ---
 - name: restart redis
-  systemd:
-    name: redis-server
-    state: restarted
+  shell: |
+    pkill -9 redis-server || true
+    sleep 2
+    nohup redis-server /etc/redis/redis.conf > /var/log/redis/redis.log 2>&1 &
+  args:
+    executable: /bin/bash

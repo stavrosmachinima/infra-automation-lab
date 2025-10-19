@@ -21,8 +21,24 @@
     backup: yes
   notify: restart redis
 
-- name: Start Redis service
-  systemd:
-    name: redis-server
-    state: started
-    enabled: yes
+- name: Check if Redis is running
+  command: pgrep -x redis-server
+  register: redis_running
+  failed_when: false
+  changed_when: false
+
+- name: Start Redis service (non-systemd)
+  shell: |
+    if ! pgrep -x redis-server > /dev/null; then
+      redis-server /etc/redis/redis.conf --daemonize yes
+      sleep 2
+    fi
+  when: redis_running.rc != 0
+  changed_when: false
+
+- name: Wait for Redis to be ready
+  wait_for:
+    port: 6379
+    host: localhost
+    timeout: 30
+    delay: 2

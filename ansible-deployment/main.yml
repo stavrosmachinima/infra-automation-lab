@@ -51,7 +51,7 @@
     - name: Wait for application to be ready
       wait_for:
         port: "{{ flask_port }}"
-        host: "{{ ansible_default_ipv4.address }}"
+        host: 127.0.0.1
         timeout: 60
 
     - name: Register server by calling /add_user

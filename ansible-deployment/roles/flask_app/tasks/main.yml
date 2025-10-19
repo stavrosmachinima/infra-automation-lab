@@ -53,6 +53,7 @@
     content: |
       Flask==2.3.3
       flask-sqlalchemy==3.0.5
+      SQLAlchemy==1.4.53
       marshmallow==3.19.0
       flask-marshmallow==0.15.0
       marshmallow-sqlalchemy==0.29.0
@@ -97,25 +98,22 @@
     port: "{{ redis_port }}"
     timeout: 60
 
-- name: Initialize database
-  become_user: "{{ flask_user }}"
+- name: Install MySQL client on webservers
+  apt:
+    name:
+      - mysql-client
+    state: present
+
+- name: Initialize database with SQL directly
   shell: |
-    source {{ flask_app_path }}/venv/bin/activate
-    export $(cat {{ flask_app_path }}/.env | xargs)
-    cd {{ flask_app_path }}
-    python3 initdb.py
-  args:
-    executable: /bin/bash
+    mysql -h {{ hostvars[groups['database'][0]]['ansible_host'] }} -u {{ mysql_db_user }} -p'{{ mysql_db_password }}' {{ mysql_db_name }} -e "
+    CREATE TABLE IF NOT EXISTS user (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      username VARCHAR(25) UNIQUE NOT NULL,
+      email VARCHAR(25)
+    );"
   run_once: true
   delegate_to: "{{ groups['webservers'][0] }}"
-
-- name: Create startup script
-  template:
-    src: start-flask.sh.j2
-    dest: "{{ flask_app_path }}/start-flask.sh"
-    owner: "{{ flask_user }}"
-    group: "{{ flask_group }}"
-    mode: "0755"
 
 - name: Check if Flask app is already running
   command: pgrep -f "python3.*app.py"

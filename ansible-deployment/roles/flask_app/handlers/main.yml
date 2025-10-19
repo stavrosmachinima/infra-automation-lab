@@ -7,7 +7,10 @@
   shell: |
     pkill -9 -f "python.*app.py" || true
     sleep 2
-    cd {{ flask_app_path }} && nohup {{ flask_app_path }}/venv/bin/python app.py > {{ flask_app_path }}/log/flask.log 2>&1 &
+    cd {{ flask_app_path }}
+    source {{ flask_app_path }}/.env
+    nohup {{ flask_app_path }}/venv/bin/python3 app.py > {{ flask_app_path }}/log/flask.log 2>&1 &
   args:
     executable: /bin/bash
+  become: yes
   become_user: "{{ flask_user }}"

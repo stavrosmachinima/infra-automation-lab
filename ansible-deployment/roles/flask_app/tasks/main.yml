@@ -54,16 +54,18 @@
       Flask==2.3.3
       flask-sqlalchemy==3.0.5
       SQLAlchemy==1.4.53
-      marshmallow==3.19.0
-      flask-marshmallow==0.15.0
-      marshmallow-sqlalchemy==0.29.0
+      marshmallow==2.21.0
+      flask-marshmallow==0.14.0
+      marshmallow-sqlalchemy==0.13.2
       pymysql==1.1.0
       redis==4.6.0
       cryptography==41.0.3
+      setuptools
     dest: "{{ flask_app_path }}/requirements.txt"
     owner: "{{ flask_user }}"
     group: "{{ flask_group }}"
     mode: "0644"
+  notify: restart flask-app
 
 - name: Create Python virtual environment
   become_user: "{{ flask_user }}"
@@ -77,6 +79,8 @@
     requirements: "{{ flask_app_path }}/requirements.txt"
     virtualenv: "{{ flask_app_path }}/venv"
     virtualenv_command: python3 -m venv
+    state: forcereinstall
+  notify: restart flask-app
 
 - name: Create environment file
   template:

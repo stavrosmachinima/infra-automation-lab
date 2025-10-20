@@ -1,7 +1,13 @@
 ---
-- name: Configure hosts file for devops.myapp.com
+- name: Check if devops.myapp.com already exists in /etc/hosts
+  shell: grep -q "devops.myapp.com" /etc/hosts
+  register: hosts_check
+  failed_when: false
+  changed_when: false
+
+- name: Configure hosts file for devops.myapp.com on all hosts
   lineinfile:
     path: /etc/hosts
     line: "192.168.33.10 devops.myapp.com"
     state: present
-  when: "'loadbalancer' in group_names"
+  when: hosts_check.rc != 0

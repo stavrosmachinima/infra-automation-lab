@@ -50,11 +50,16 @@
   hosts: webservers
   become: yes
   tasks:
+    - name: Wait a moment for Flask to fully start
+      pause:
+        seconds: 5
+
     - name: Wait for application to be ready
       wait_for:
         port: "{{ flask_port }}"
         host: 127.0.0.1
-        timeout: 60
+        timeout: 120
+        delay: 2
 
     - name: Register server by calling /add_user
       uri:

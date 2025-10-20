@@ -8,6 +8,8 @@ services:
     networks:
       flask_network:
         ipv4_address: 192.168.33.10
+    extra_hosts:
+      - "devops.myapp.com:192.168.33.10"
     command: >
       sh -c "apt-get update &&
              apt-get install -y openssh-server python3 sudo &&
@@ -25,6 +27,8 @@ services:
     networks:
       flask_network:
         ipv4_address: 192.168.33.11
+    extra_hosts:
+      - "devops.myapp.com:192.168.33.10"
     command: >
       sh -c "apt-get update &&
              apt-get install -y openssh-server python3 sudo &&
@@ -42,6 +46,8 @@ services:
     networks:
       flask_network:
         ipv4_address: 192.168.33.12
+    extra_hosts:
+      - "devops.myapp.com:192.168.33.10"
     command: >
       sh -c "apt-get update &&
              apt-get install -y openssh-server python3 sudo &&
@@ -59,6 +65,8 @@ services:
     networks:
       flask_network:
         ipv4_address: 192.168.33.13
+    extra_hosts:
+      - "devops.myapp.com:192.168.33.10"
     command: >
       sh -c "apt-get update &&
              apt-get install -y openssh-server python3 sudo &&
@@ -76,6 +84,8 @@ services:
     networks:
       flask_network:
         ipv4_address: 192.168.33.20
+    extra_hosts:
+      - "devops.myapp.com:192.168.33.10"
     command: >
       sh -c "apt-get update &&
              apt-get install -y openssh-server python3 sudo &&
@@ -93,6 +103,8 @@ services:
     networks:
       flask_network:
         ipv4_address: 192.168.33.21
+    extra_hosts:
+      - "devops.myapp.com:192.168.33.10"
     command: >
       sh -c "apt-get update &&
              apt-get install -y openssh-server python3 sudo &&

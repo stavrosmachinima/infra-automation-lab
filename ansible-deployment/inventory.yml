@@ -4,26 +4,26 @@ all:
     loadbalancer:
       hosts:
         lb01:
-          ansible_host: 192.168.121.10
+          ansible_host: 192.168.33.10
 
     webservers:
       hosts:
         web01:
-          ansible_host: 192.168.121.11
+          ansible_host: 192.168.33.11
         web02:
-          ansible_host: 192.168.121.12
+          ansible_host: 192.168.33.12
         web03:
-          ansible_host: 192.168.121.13
+          ansible_host: 192.168.33.13
 
     database:
       hosts:
         db01:
-          ansible_host: 192.168.121.20
+          ansible_host: 192.168.33.20
 
     cache:
       hosts:
         redis01:
-          ansible_host: 192.168.121.21
+          ansible_host: 192.168.33.21
 
   vars:
     ansible_user: vagrant
@@ -43,11 +43,11 @@ all:
     mysql_db_password: "{{ vault_mysql_db_password }}"
 
     # Redis settings
-    redis_host: 192.168.121.21
+    redis_host: 192.168.33.21
     redis_port: 6379
 
     # Application settings
     secret_key: "{{ vault_secret_key }}"
 
     # Load balancer
-    lb_host: 192.168.121.10
+    lb_host: 192.168.33.10

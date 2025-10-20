@@ -7,7 +7,7 @@ services:
     container_name: lb01
     networks:
       flask_network:
-        ipv4_address: 192.168.121.10
+        ipv4_address: 192.168.33.10
     command: >
       sh -c "apt-get update &&
              apt-get install -y openssh-server python3 sudo &&
@@ -24,7 +24,7 @@ services:
     container_name: web01
     networks:
       flask_network:
-        ipv4_address: 192.168.121.11
+        ipv4_address: 192.168.33.11
     command: >
       sh -c "apt-get update &&
              apt-get install -y openssh-server python3 sudo &&
@@ -41,7 +41,7 @@ services:
     container_name: web02
     networks:
       flask_network:
-        ipv4_address: 192.168.121.12
+        ipv4_address: 192.168.33.12
     command: >
       sh -c "apt-get update &&
              apt-get install -y openssh-server python3 sudo &&
@@ -58,7 +58,7 @@ services:
     container_name: web03
     networks:
       flask_network:
-        ipv4_address: 192.168.121.13
+        ipv4_address: 192.168.33.13
     command: >
       sh -c "apt-get update &&
              apt-get install -y openssh-server python3 sudo &&
@@ -75,7 +75,7 @@ services:
     container_name: db01
     networks:
       flask_network:
-        ipv4_address: 192.168.121.20
+        ipv4_address: 192.168.33.20
     command: >
       sh -c "apt-get update &&
              apt-get install -y openssh-server python3 sudo &&
@@ -92,7 +92,7 @@ services:
     container_name: redis01
     networks:
       flask_network:
-        ipv4_address: 192.168.121.21
+        ipv4_address: 192.168.33.21
     command: >
       sh -c "apt-get update &&
              apt-get install -y openssh-server python3 sudo &&
@@ -108,4 +108,4 @@ networks:
     driver: bridge
     ipam:
       config:
-        - subnet: 192.168.121.0/24
+        - subnet: 192.168.33.0/24

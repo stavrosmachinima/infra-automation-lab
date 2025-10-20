@@ -1,0 +1,7 @@
+---
+- name: Configure hosts file for devops.myapp.com
+  lineinfile:
+    path: /etc/hosts
+    line: "192.168.33.10 devops.myapp.com"
+    state: present
+  when: "'loadbalancer' in group_names"

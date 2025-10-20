@@ -9,7 +9,7 @@
     sleep 2
     cd {{ flask_app_path }}
     source {{ flask_app_path }}/.env
-    nohup {{ flask_app_path }}/venv/bin/python3 app.py > {{ flask_app_path }}/log/flask.log 2>&1 &
+    nohup {{ flask_app_path }}/venv/bin/python3 app.py > {{ flask_app_path }}/log/application.log 2>&1 &
   args:
     executable: /bin/bash
   become: yes

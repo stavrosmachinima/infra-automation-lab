@@ -1,11 +1,23 @@
 ---
 - name: restart flask-app
   shell: |
-    # Kill any existing Flask processes
-    pkill -9 -f "python.*app.py" || true
-    sleep 3
-    # Start Flask as flaskapp user
-    su - {{ flask_user }} -c "cd {{ flask_app_path }} && set -a && source {{ flask_app_path }}/.env && set +a && nohup {{ flask_app_path }}/venv/bin/python3 app.py > {{ flask_app_path }}/log/application.log 2>&1 &"
+    # Find and kill Flask processes, but exclude this shell
+    for pid in $(ps aux | grep '[v]env/bin/python3 app.py' | awk '{print $2}'); do
+      kill -9 $pid 2>/dev/null || true
+    done
+    sleep 2
+  become: yes
+  args:
+    executable: /bin/bash
+
+- name: start flask-app
+  shell: |
+    cd {{ flask_app_path }}
+    set -a
+    . {{ flask_app_path }}/.env
+    set +a
+    nohup {{ flask_app_path }}/venv/bin/python3 app.py > {{ flask_app_path }}/log/application.log 2>&1 &
   args:
     executable: /bin/bash
   become: yes
+  become_user: "{{ flask_user }}"

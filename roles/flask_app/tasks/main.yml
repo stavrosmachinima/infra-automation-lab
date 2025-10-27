@@ -65,7 +65,9 @@
     owner: "{{ flask_user }}"
     group: "{{ flask_group }}"
     mode: "0644"
-  notify: restart flask-app
+  notify:
+    - restart flask-app
+    - start flask-app
 
 - name: Create Python virtual environment
   become_user: "{{ flask_user }}"
@@ -80,7 +82,9 @@
     virtualenv: "{{ flask_app_path }}/venv"
     virtualenv_command: python3 -m venv
     state: forcereinstall
-  notify: restart flask-app
+  notify:
+    - restart flask-app
+    - start flask-app
 
 - name: Create environment file
   template:
@@ -133,7 +137,7 @@
     SECRET_KEY: "{{ secret_key }}"
     MYSQL_DB_USER: "{{ mysql_db_user }}"
     DB_PASSWORD: "{{ mysql_db_password }}"
-    DB_HOST: "{{ groups['database'][0] }}"
+    DB_HOST: "{{ hostvars[groups['database'][0]]['ansible_host'] }}"
     DB_NAME: "{{ mysql_db_name }}"
     REDIS_HOST: "{{ redis_host }}"
     REDIS_PORT: "{{ redis_port }}"

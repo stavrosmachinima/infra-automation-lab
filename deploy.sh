@@ -2,13 +2,34 @@
 # Clean deployment script for Flask Ansible project
 
 echo "=== Stopping existing containers ==="
-docker-compose down
+docker compose down
 
 echo "=== Starting fresh containers ==="
-docker-compose up -d
+docker compose up -d
 
-echo "=== Waiting 45 seconds for containers to initialize and SSH to be ready ==="
-sleep 45
+echo "=== Waiting for containers to complete initialization ==="
+echo "This takes approximately 2-3 minutes for SSH to be ready..."
+
+# Wait for all containers to finish their startup scripts
+for i in {1..60}; do
+    echo -n "."
+    sleep 3
+    # Check if SSH is ready on all hosts
+    all_ready=true
+    for ip in 192.168.33.{10,11,12,13,20,21}; do
+        timeout 2 ssh -o StrictHostKeyChecking=no -o ConnectTimeout=1 -o BatchMode=yes vagrant@$ip 'exit' 2>/dev/null || all_ready=false
+    done
+    if [ "$all_ready" = true ]; then
+        echo ""
+        echo "All containers are ready!"
+        break
+    fi
+done
+echo ""
+
+if [ "$all_ready" != true ]; then
+    echo "WARNING: Some containers may not be ready yet. Continuing anyway..."
+fi
 
 echo "=== Clearing old SSH host keys ==="
 for ip in 192.168.33.{10,11,12,13,20,21}; do

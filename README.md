@@ -89,3 +89,7 @@ _.pyc
 vagrant-alternative.sh
 validate-deployment.sh
 Vagrantfile
+
+## License
+
+MIT, see [LICENSE](LICENSE).
